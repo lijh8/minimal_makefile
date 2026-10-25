@@ -170,6 +170,25 @@ $
 ---
 
 
+2 An Introduction to Makefiles
+
+You need a file called a makefile to tell make what to do.
+Most often, the makefile tells make how to compile and link a program.
+
+
+2.3 How make Processes a Makefile
+
+Thus, when you give the command:
+
+  make
+
+make reads the makefile in the current directory and begins by processing
+the first rule.
+
+
+---
+
+
 2.1 What a Rule Looks Like
 
 A recipe, either on the same line or each on its own line.
@@ -254,6 +273,35 @@ make will try to remake any that are out of date or don’t exist.
 
 To this end, after reading in all makefiles make will consider each as a goal
 target,
+
+
+---
+
+
+3.7 How make Reads a Makefile
+
+GNU make does its work in two distinct phases. During the first phase it reads
+all the makefiles, included makefiles, etc. and internalizes all the variables
+and their values and implicit and explicit rules, and builds a dependency graph
+of all the targets and their prerequisites.
+
+During the second phase, make uses this internalized data to determine which
+targets need to be updated and run the recipes necessary to update them.
+
+It’s important to understand this two-phase approach because it has a direct
+impact on how variable and function expansion happens;
+
+// when the user invokes make:
+//
+// first phase:
+//    read the makefiles, expand immediately-expanded variables (:=, ::=, :::=),
+//    internalize rules, and build the dependency graph.
+//
+// second phase:
+//    use the goals specified on the command line by the user (or the default
+//    goal if none are given) to determine which targets need updating,
+//    run their recipes (and the recipes of their prerequisites),
+//    expanding recursively-expanded (=) variables when they are referenced.
 
 
 ---
