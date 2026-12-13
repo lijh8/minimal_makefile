@@ -10,7 +10,7 @@ CC       = $(CXX) # link with CXX for .cpp
 endif
 
 # target name is basename of one of the source files
-main: $(addsuffix .o,$(basename $(wildcard *.c *.cpp)))
+main : $(addsuffix .o,$(basename $(wildcard *.c *.cpp)))
 -include *.d
-clean: ; rm -fr *.o *.d main
-.PHONY: clean
+clean : ; rm -fr *.o *.d main
+.PHONY : clean
