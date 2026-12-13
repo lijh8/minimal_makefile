@@ -1153,3 +1153,45 @@ int main() {
 
 
 ---
+
+
+$ make BUILD_TYPE=RELEASE && ./main/main
+cc -Wall -Wextra -fPIC  -O3 -fhardened -MMD -MP   -c -o foo.o foo.c
+cc1: warning: ‘_FORTIFY_SOURCE’ is not enabled by ‘-fhardened’ because it was specified in ‘-D’ or ‘-U’ [-Whardened]
+cc -shared  -Wl,-soname,libfoo.so.1 -fhardened  foo.o   -o foo
+cc: warning: linker hardening options not enabled by ‘-fhardened’ because other link options were specified on the command line
+cp foo libfoo.so.1.2.3
+ln -fs libfoo.so.1.2.3 libfoo.so.1
+ln -fs libfoo.so.1 libfoo.so
+rm -f libfoo.a # remove for clean build
+ar rsD libfoo.a foo.o
+ar: creating libfoo.a
+cc -Wall -Wextra  -O3 -fhardened -MMD -MP -I../foo   -c -o main.o main.c
+cc1: warning: ‘_FORTIFY_SOURCE’ is not enabled by ‘-fhardened’ because it was specified in ‘-D’ or ‘-U’ [-Whardened]
+cc -L../foo  -Wl,-rpath,'$ORIGIN/../foo:$ORIGIN/../lib' -fhardened  main.o  -lfoo -o main
+main
+foo
+$
+
+因为工具链已默认采用 ‘_FORTIFY_SOURCE’，开启 ‘-fhardened’ 会触发这个警告。所以，这个警告没有关系。
+
+$ echo | gcc -O3 -dM -E - | grep FORTIFY
+#define _FORTIFY_SOURCE 3
+$
+
+
+---
+
+
+use clang/llvm toolchain
+
+# install newer version than default clang/21.1.6-71 on ubuntu 26.04
+$ apt install clang-22 libc++-22-dev libc++abi-22-dev lld-22
+
+CC       = clang-22
+CXX      = clang++-22
+CXXFLAGS += -stdlib=libc++
+LDFLAGS  += -stdlib=libc++ -fuse-ld=lld
+
+
+---
