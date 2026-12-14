@@ -1175,7 +1175,7 @@ $
 
 因为工具链已默认采用 ‘_FORTIFY_SOURCE’，开启 ‘-fhardened’ 会触发这个警告。所以，这个警告没有关系。
 
-$ echo | gcc -O3 -dM -E - | grep FORTIFY
+$ echo | gcc -O3 -dM -E - | grep _FORTIFY_SOURCE
 #define _FORTIFY_SOURCE 3
 $
 
@@ -1192,6 +1192,27 @@ CC       = clang-22
 CXX      = clang++-22
 CXXFLAGS += -stdlib=libc++
 LDFLAGS  += -stdlib=libc++ -fuse-ld=lld
+
+
+---
+
+
+  // 采用 sanitizers
+  // built-in array out-of-bound
+  // CFLAGS   += -fsanitize=address,undefined -g
+  // CXXFLAGS += -fsanitize=address,undefined -g
+  // LDFLAGS  += -fsanitize=address,undefined
+  int a[10] = {0};
+  int x = a[10];
+
+  // 采用 -fhardened 加固选项
+  // library out-of-bound
+  // vector底层数组会预分配较大的空间，下标越界超过size()，但不超过capacity()，可能不会触发 sanitizers 。
+  // CFLAGS   += -fhardened -O3
+  // CXXFLAGS += -fhardened -O3
+  // LDFLAGS  += -fhardened
+  std::vector<int> v(10, 0);
+  int y = v[10];
 
 
 ---
