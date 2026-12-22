@@ -1,0 +1,203 @@
+$ ls
+Makefile  main.c  openssf_hardening_options.mk
+$
+
+$ cat main.c
+#include <stdio.h>
+#include <string.h>
+
+int *f()
+{
+    int x;
+    return &x;
+}
+
+int main()
+{
+    // bug 1
+    int *p1 = f();
+    printf("%d\n", *p1);
+
+    // bug 2
+    // int *p2;
+    // *p2 = 123;
+    // printf("%d\n", *p2);
+}
+$
+
+$ cat Makefile
+include openssf_hardening_options.mk
+
+# build dynamic library with -fPIC -shared
+CFLAGS   = # -Wall -Wextra -std=c23   # -g -O2 -fhardened -fPIC
+CXXFLAGS = # -Wall -Wextra -std=c++23 # -g -O2 -fhardened -fPIC
+CPPFLAGS = -MMD -MP # -I../foo -DNDEBUG
+LDFLAGS  = # -L../foo -fhardened -shared -static
+LDLIBS   = # -lfoo
+
+CFLAGS   += $(OPENSSF_BASE_FLAGS) $(OPENSSF_C_STRICT_FLAGS)
+CXXFLAGS += $(OPENSSF_BASE_FLAGS)
+LDFLAGS  += $(OPENSSF_LDFLAGS)
+
+# make BUILD_TYPE=SANITIZE
+ifeq ($(BUILD_TYPE),)
+# empty by default
+else ifeq ($(BUILD_TYPE),DEBUG)
+CFLAGS   += -g -Werror
+CXXFLAGS += -g -Werror
+else ifeq ($(BUILD_TYPE),RELEASE)
+# CFLAGS   += -fhardened -O2
+# CXXFLAGS += -fhardened -O2
+# LDFLAGS  += -fhardened
+CPPFLAGS += $(OPENSSF_HARDENING_FLAGS) -DNDEBUG
+CFLAGS   += $(OPENSSF_PROTECT_FLAGS) $(OPENSSF_PRODUCTION_FLAGS) -O2
+CXXFLAGS += $(OPENSSF_PROTECT_FLAGS) $(OPENSSF_PRODUCTION_FLAGS) -O2
+else ifeq ($(BUILD_TYPE),SANITIZE)
+SANITIZE = -fsanitize=address,undefined
+CFLAGS   += $(SANITIZE) -g
+CXXFLAGS += $(SANITIZE) -g
+LDFLAGS  += $(SANITIZE)
+else
+$(error Unknown BUILD_TYPE: '$(BUILD_TYPE)'. Use SANITIZE, DEBUG, or RELEASE)
+endif
+
+ifneq ($(wildcard *.cpp),)
+CC       = $(CXX) # link with CXX for .cpp
+endif
+
+# target name is basename of one of the source files
+main : $(addsuffix .o,$(basename $(wildcard *.c *.cpp)))
+-include *.d
+clean : ; rm -fr *.o *.d main
+.PHONY : clean
+$
+
+$ cat openssf_hardening_options.mk
+# openssf_hardening_options.mk
+# https://best.openssf.org/Compiler-Hardening-Guides/Compiler-Options-Hardening-Guide-for-C-and-C++.html
+
+OPENSSF_BASE_FLAGS = \
+    -Wall \
+    -Wextra \
+    -Wformat \
+    -Wformat=2 \
+    -Wconversion \
+    -Wimplicit-fallthrough \
+    -Werror=format-security \
+    -fstrict-flex-arrays=3
+
+OPENSSF_PROTECT_FLAGS = \
+    -fstack-clash-protection \
+    -fstack-protector-strong
+
+OPENSSF_HARDENING_FLAGS = \
+    -U_FORTIFY_SOURCE \
+    -D_FORTIFY_SOURCE=3 \
+    -D_GLIBCXX_ASSERTIONS \
+    -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST
+
+OPENSSF_LDFLAGS = \
+    -Wl,-z,nodlopen \
+    -Wl,-z,noexecstack \
+    -Wl,-z,relro \
+    -Wl,-z,now \
+    -Wl,--as-needed \
+    -Wl,--no-copy-dt-needed-entries
+
+# make CC=/usr/bin/gcc-16 CXX=/usr/bin/g++-16
+CC_BASENAME  := $(notdir $(firstword $(CC)))
+CXX_BASENAME := $(notdir $(firstword $(CXX)))
+IS_GCC_CC    := $(findstring gcc,$(CC_BASENAME))
+IS_GCC_CXX   := $(findstring g++,$(CXX_BASENAME))
+
+ifneq ($(IS_GCC_CC)$(IS_GCC_CXX),)
+OPENSSF_BASE_FLAGS += \
+    -Wtrampolines \
+    -fzero-init-padding-bits=all
+endif
+
+# make ARCH=x86_64
+ifeq ($(ARCH),x86_64)
+OPENSSF_BASE_FLAGS += \
+    -fcf-protection=full \
+    -fzero-call-used-regs=used-gpr
+else ifeq ($(ARCH),aarch64)
+OPENSSF_BASE_FLAGS += \
+    -mbranch-protection=standard \
+    -fzero-call-used-regs=used-gpr
+endif
+
+# for executables -fPIE -pie
+# for shared libraries -fPIC -shared
+OPENSSF_BASE_FLAGS += -fPIE
+OPENSSF_LDFLAGS += -pie
+
+OPENSSF_PRODUCTION_FLAGS = \
+    -fno-delete-null-pointer-checks \
+    -fno-strict-overflow \
+    -fno-strict-aliasing \
+    -ftrivial-auto-var-init=zero
+
+OPENSSF_C_STRICT_FLAGS = \
+    -Werror=implicit \
+    -Werror=incompatible-pointer-types \
+    -Werror=int-conversion
+$
+
+$ touch main.c && make CC=gcc-16 CXX=g++-16 ARCH=x86_64 && ./main
+gcc-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -Wtrampolines -fzero-init-padding-bits=all -fcf-protection=full -fzero-call-used-regs=used-gpr -fPIE -Werror=implicit -Werror=incompatible-pointer-types -Werror=int-conversion -MMD -MP   -c -o main.o main.c
+main.c: In function ‘f’:
+main.c:7:12: warning: function returns address of local variable [-Wreturn-local-addr]
+    7 |     return &x;
+      |            ^~
+gcc-16 -Wl,-z,nodlopen -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now -Wl,--as-needed -Wl,--no-copy-dt-needed-entries -pie  main.o   -o main
+Segmentation fault         (core dumped) ./main
+$
+
+$ touch main.c && make CC=gcc-16 CXX=g++-16 ARCH=x86_64 BUILD_TYPE=DEBUG && ./main
+gcc-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -Wtrampolines -fzero-init-padding-bits=all -fcf-protection=full -fzero-call-used-regs=used-gpr -fPIE -Werror=implicit -Werror=incompatible-pointer-types -Werror=int-conversion -g -Werror -MMD -MP   -c -o main.o main.c
+main.c: In function ‘f’:
+main.c:7:12: error: function returns address of local variable [-Werror=return-local-addr]
+    7 |     return &x;
+      |            ^~
+cc1: all warnings being treated as errors
+make: *** [<builtin>: main.o] Error 1
+$
+
+$ touch main.c && make CC=gcc-16 CXX=g++-16 ARCH=x86_64 BUILD_TYPE=SANITIZE && ./main
+gcc-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -Wtrampolines -fzero-init-padding-bits=all -fcf-protection=full -fzero-call-used-regs=used-gpr -fPIE -Werror=implicit -Werror=incompatible-pointer-types -Werror=int-conversion -fsanitize=address,undefined -g -MMD -MP   -c -o main.o main.c
+main.c: In function ‘f’:
+main.c:7:12: warning: function returns address of local variable [-Wreturn-local-addr]
+    7 |     return &x;
+      |            ^~
+gcc-16 -Wl,-z,nodlopen -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now -Wl,--as-needed -Wl,--no-copy-dt-needed-entries -pie -fsanitize=address,undefined  main.o   -o main
+main.c:14:5: runtime error: load of null pointer of type 'int'
+AddressSanitizer:DEADLYSIGNAL
+=================================================================
+==11992==ERROR: AddressSanitizer: SEGV on unknown address 0x000000000000 (pc 0x65331549e395 bp 0x7fff7abed040 sp 0x7fff7abed030 T0)
+==11992==The signal is caused by a READ memory access.
+==11992==Hint: address points to the zero page.
+    #0 0x65331549e395 in main /home/ljh/doc/hello_cpp/src/main/main.c:14
+    #1 0x71e36322a600 in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:59
+    #2 0x71e36322a717 in __libc_start_main_impl ../csu/libc-start.c:360
+    #3 0x65331549e184 in _start (/home/ljh/doc/hello_cpp/src/main/main+0x1184) (BuildId: 43c1bf775d90af318cb807dd3038e321c02a1363)
+
+==11992==Register values:
+rax = 0x0000000000000000  rbx = 0x0000000000000000  rcx = 0x0000000000000003  rdx = 0x0000000000000000
+rdi = 0x000065331549e35a  rsi = 0x00007fff7abed000  rbp = 0x00007fff7abed040  rsp = 0x00007fff7abed030
+ r8 = 0x00007fff7abeca1f   r9 = 0x0000000000000060  r10 = 0x0000000000000000  r11 = 0x0000000000000206
+r12 = 0x00007fff7abed178  r13 = 0x0000000000000001  r14 = 0x000071e3645b0000  r15 = 0x00006533154a0d38
+AddressSanitizer can not provide additional info.
+SUMMARY: AddressSanitizer: SEGV /home/ljh/doc/hello_cpp/src/main/main.c:14 in main
+==11992==ABORTING
+$
+
+$ touch main.c && make CC=gcc-16 CXX=g++-16 ARCH=x86_64 BUILD_TYPE=RELEASE && ./main
+gcc-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -Wtrampolines -fzero-init-padding-bits=all -fcf-protection=full -fzero-call-used-regs=used-gpr -fPIE -Werror=implicit -Werror=incompatible-pointer-types -Werror=int-conversion -fstack-clash-protection -fstack-protector-strong -fno-delete-null-pointer-checks -fno-strict-overflow -fno-strict-aliasing -ftrivial-auto-var-init=zero -O2 -MMD -MP  -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3 -D_GLIBCXX_ASSERTIONS -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST -DNDEBUG  -c -o main.o main.c
+main.c: In function ‘f’:
+main.c:7:12: warning: function returns address of local variable [-Wreturn-local-addr]
+    7 |     return &x;
+      |            ^~
+gcc-16 -Wl,-z,nodlopen -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now -Wl,--as-needed -Wl,--no-copy-dt-needed-entries -pie  main.o   -o main
+Segmentation fault         (core dumped) ./main
+$

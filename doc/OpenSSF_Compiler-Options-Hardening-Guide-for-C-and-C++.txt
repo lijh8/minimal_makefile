@@ -1,0 +1,52 @@
+Compiler Options Hardening Guide for C and C++
+by the Open Source Security Foundation (OpenSSF) Best Practices Working Group, 2026-08-20
+
+https://best.openssf.org/Compiler-Hardening-Guides/Compiler-Options-Hardening-Guide-for-C-and-C++.html
+
+This document is a guide for compiler and linker options that contribute to delivering reliable and secure code using native (or cross) toolchains for C and C++. The objective of compiler options hardening is to produce application binaries (executables) with security mechanisms against potential attacks and/or misbehavior.
+
+Hardened compiler options should also produce applications that integrate well with existing platform security features in modern operating systems (OSs). Effectively configuring the compiler options also has several benefits during development such as enhanced compiler warnings, static analysis, and debug instrumentation.
+
+This document is intended for:
+
+    Those who write C or C++ code, to help them ensure that resulting code will work with hardened options, including for embedded devices, Internet of Things devices, smartphones, and personal computers.
+    Those who build C or C++ code for use in production environments, including Linux distributions, device makers, and those who compile C or C++ for their local environment.
+
+This document focuses on recommended options for the GNU Compiler Collection (GCC) and Clang/LLVM, and we expect the recommendations to be applicable to other compilers based on GCC and Clang technology1. In the future, we aim to expand to guide to also cover other compilers, such as Microsoft MSVC.
+TL;DR: What compiler options should I use?
+
+When compiling C or C++ code on compilers such as GCC and clang, turn on these flags in all cases for detecting vulnerabilities at compile time and enable run-time protection mechanisms:
+
+-O2 -Wall -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough \
+-Werror=format-security \
+-U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3 \
+-D_GLIBCXX_ASSERTIONS \
+-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST \
+-fstrict-flex-arrays=3 \
+-fstack-clash-protection -fstack-protector-strong \
+-Wl,-z,nodlopen -Wl,-z,noexecstack \
+-Wl,-z,relro -Wl,-z,now \
+-Wl,--as-needed -Wl,--no-copy-dt-needed-entries
+
+In addition, when compiling code in any of the situations in the below table, add the corresponding additional options:
+When 	Additional options flags
+using GCC 	-Wtrampolines -fzero-init-padding-bits=all
+using GCC and only left-to-right writing in source code 	-Wbidi-chars=any
+for executables 	-fPIE -pie
+for shared libraries 	-fPIC -shared
+for x86_64 	-fcf-protection=full -fzero-call-used-regs=used-gpr
+for aarch64 	-mbranch-protection=standard -fzero-call-used-regs=used-gpr
+for production code 	-fno-delete-null-pointer-checks -fno-strict-overflow -fno-strict-aliasing -ftrivial-auto-var-init=zero
+for C code treating obsolete C constructs as errors 	-Werror=implicit -Werror=incompatible-pointer-types -Werror=int-conversion
+for multi-threaded C code using GNU C library pthreads 	-fexceptions
+during development but not when distributing source 	-Werror
+
+Note that support for some options may differ between different compilers, e.g. support for -D_FORTIFY_SOURCE varies depending on the compiler2 and C standard library implementations. See the discussion below for background and for detailed discussion of each option.
+
+We recommend developers to additionally use a blanket -Werror to treat all warnings as errors during development. However, -Werror should not be used in this blanket form when distributing source code, as this use of -Werror creates a dependency on specific toolchain vendors and versions. The selective form-Werror=<warning-flag> that promotes specific warnings as error in cases that should never occur in the code can be used both during development and when distributing sources. For example, we encourage developers to promote warnings regarding obsolete C constructs removed by the 1999 C standard to errors (see the “for disabling obsolete C constructs” in the above table). These options often cannot be added by those who independently build the software, because the options may require non-trivial changes to the source code.
+
+In this guide, we use the term production code for executable code intended for use in the real world with real effects; it should be maximally reliable and performant. We use the term instrumented test code for executable code that is instrumented to improve defect detection and debuggability, and as such, often crashes more and is slower. Test processes should use both instrumented test code and production code.
+
+Developers should ensure that both their production code and their instrumented test code pass their automated test suite with all their relevant options. We encourage developers to consider it a bug if the program cannot be compiled with these options. Those who build production code may choose to omit some hardening options that hurt performance if the program only processes trusted data, but remember that it’s not helpful to deploy programs that that are insecure and rapidly do the wrong thing. Existing programs may need to be modified over time to work with some of these options.
+
+Flags can help counter some attacks, but not all. For more information on how to develop secure software, see the OpenSSF Concise Guide for Developing More Secure Software. For more information on how to select secure open source software, see the OpenSSF Concise Guide for Evaluating Open Source Software.
