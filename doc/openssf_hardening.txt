@@ -118,7 +118,8 @@ OPENSSF_LDFLAGS = \
 -Wl,--as-needed \
 -Wl,--no-copy-dt-needed-entries
 
-# make CC=/usr/bin/gcc-16 CXX=/usr/bin/g++-16
+# make CC=/usr/bin/gcc-16
+# make CXX=/usr/bin/g++-16
 CC_BASENAME  := $(notdir $(firstword $(CC)))
 CXX_BASENAME := $(notdir $(firstword $(CXX)))
 IS_GCC_CC    := $(findstring gcc,$(CC_BASENAME))
@@ -157,7 +158,7 @@ OPENSSF_C_STRICT_FLAGS = \
 -Werror=int-conversion
 $
 
-$ make clean && make CC=gcc-16 CXX=g++-16 ARCH=x86_64 && ./main
+$ make clean && make CXX=g++-16 ARCH=x86_64 && ./main
 rm -fr *.o *.d main
 g++-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -Wtrampolines -fPIE -MMD -MP   -c -o main.o main.cpp
 main.cpp: In function ‘int main()’:
@@ -167,10 +168,10 @@ main.cpp:18:9: warning: ‘p2’ is used uninitialized [-Wuninitialized]
 main.cpp:17:10: note: ‘p2’ was declared here
    17 |     int *p2;
       |          ^~
-gcc-16 -Wl,-z,nodlopen -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now -Wl,--as-needed -Wl,--no-copy-dt-needed-entries -pie  main.o   -o main
+g++-16 -Wl,-z,nodlopen -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now -Wl,--as-needed -Wl,--no-copy-dt-needed-entries -pie  main.o   -o main
 Segmentation fault         (core dumped) ./main
 $
-$ make clean && make CC=gcc-16 CXX=g++-16 ARCH=x86_64 BUILD_TYPE=DEBUG && ./main
+$ make clean && make CXX=g++-16 ARCH=x86_64 BUILD_TYPE=DEBUG && ./main
 rm -fr *.o *.d main
 g++-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -Wtrampolines -fPIE -g -Werror -MMD -MP   -c -o main.o main.cpp
 main.cpp: In function ‘int main()’:
@@ -183,7 +184,7 @@ main.cpp:17:10: note: ‘p2’ was declared here
 cc1plus: all warnings being treated as errors
 make: *** [<builtin>: main.o] Error 1
 $
-$ make clean && make CC=gcc-16 CXX=g++-16 ARCH=x86_64 BUILD_TYPE=SANITIZE && ./main
+$ make clean && make CXX=g++-16 ARCH=x86_64 BUILD_TYPE=SANITIZE && ./main
 rm -fr *.o *.d main
 g++-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -Wtrampolines -fPIE -fsanitize=address,undefined -g -MMD -MP   -c -o main.o main.cpp
 main.cpp: In function ‘int main()’:
@@ -193,10 +194,10 @@ main.cpp:18:9: warning: ‘p2’ is used uninitialized [-Wuninitialized]
 main.cpp:17:10: note: ‘p2’ was declared here
    17 |     int *p2;
       |          ^~
-gcc-16 -Wl,-z,nodlopen -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now -Wl,--as-needed -Wl,--no-copy-dt-needed-entries -pie -fsanitize=address,undefined  main.o   -o main
+g++-16 -Wl,-z,nodlopen -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now -Wl,--as-needed -Wl,--no-copy-dt-needed-entries -pie -fsanitize=address,undefined  main.o   -o main
 123
 $
-$ make clean && make CC=gcc-16 CXX=g++-16 ARCH=x86_64 BUILD_TYPE=RELEASE && ./main
+$ make clean && make CXX=g++-16 ARCH=x86_64 BUILD_TYPE=RELEASE && ./main
 rm -fr *.o *.d main
 g++-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -Wtrampolines -fPIE -fstack-clash-protection -fstack-protector-strong -fno-delete-null-pointer-checks -fno-strict-overflow -fno-strict-aliasing -ftrivial-auto-var-init=zero -fzero-init-padding-bits=all -fcf-protection=full -fzero-call-used-regs=used-gpr -O2 -MMD -MP  -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3 -D_GLIBCXX_ASSERTIONS -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST -DNDEBUG  -c -o main.o main.cpp
 main.cpp: In function ‘int main()’:
@@ -206,6 +207,6 @@ main.cpp:18:9: warning: ‘p2’ is used uninitialized [-Wuninitialized]
 main.cpp:17:10: note: ‘p2’ was declared here
    17 |     int *p2;
       |          ^~
-gcc-16 -Wl,-z,nodlopen -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now -Wl,--as-needed -Wl,--no-copy-dt-needed-entries -pie  main.o   -o main
+g++-16 -Wl,-z,nodlopen -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now -Wl,--as-needed -Wl,--no-copy-dt-needed-entries -pie  main.o   -o main
 123
 $
