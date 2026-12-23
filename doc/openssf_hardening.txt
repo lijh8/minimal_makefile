@@ -1,27 +1,41 @@
+
 $ ls
-Makefile  main.c  openssf_hardening_options.mk
+Makefile  main.cpp  openssf_hardening_options.mk
 $
 
-$ cat main.c
+$ cat main.cpp
 #include <stdio.h>
 #include <string.h>
 
-int *f()
-{
-    int x;
-    return &x;
-}
+// int *f()
+// {
+//     int x;
+//     return &x;
+// }
 
 int main()
 {
     // bug 1
-    int *p1 = f();
-    printf("%d\n", *p1);
+    // int *p1 = f();
+    // printf("%d\n", *p1);
 
     // bug 2
-    // int *p2;
-    // *p2 = 123;
-    // printf("%d\n", *p2);
+    int *p2;
+    *p2 = 123;
+    printf("%d\n", *p2);
+
+    // bug 3
+    // int a[10] = {0};
+    // int i = 10240;
+    // a[i] = 123;
+    // printf("%d\n", a[10]);
+
+    // bug 4
+    // char dest[10];
+    // const char *src = "hello, world!";
+    // int n = 12;
+    // memcpy(dest, src, n);
+    // printf("%s\n", dest);
 }
 $
 
@@ -77,32 +91,32 @@ $ cat openssf_hardening_options.mk
 # https://best.openssf.org/Compiler-Hardening-Guides/Compiler-Options-Hardening-Guide-for-C-and-C++.html
 
 OPENSSF_BASE_FLAGS = \
-    -Wall \
-    -Wextra \
-    -Wformat \
-    -Wformat=2 \
-    -Wconversion \
-    -Wimplicit-fallthrough \
-    -Werror=format-security \
-    -fstrict-flex-arrays=3
+-Wall \
+-Wextra \
+-Wformat \
+-Wformat=2 \
+-Wconversion \
+-Wimplicit-fallthrough \
+-Werror=format-security \
+-fstrict-flex-arrays=3
 
 OPENSSF_PROTECT_FLAGS = \
-    -fstack-clash-protection \
-    -fstack-protector-strong
+-fstack-clash-protection \
+-fstack-protector-strong
 
 OPENSSF_HARDENING_FLAGS = \
-    -U_FORTIFY_SOURCE \
-    -D_FORTIFY_SOURCE=3 \
-    -D_GLIBCXX_ASSERTIONS \
-    -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST
+-U_FORTIFY_SOURCE \
+-D_FORTIFY_SOURCE=3 \
+-D_GLIBCXX_ASSERTIONS \
+-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST
 
 OPENSSF_LDFLAGS = \
-    -Wl,-z,nodlopen \
-    -Wl,-z,noexecstack \
-    -Wl,-z,relro \
-    -Wl,-z,now \
-    -Wl,--as-needed \
-    -Wl,--no-copy-dt-needed-entries
+-Wl,-z,nodlopen \
+-Wl,-z,noexecstack \
+-Wl,-z,relro \
+-Wl,-z,now \
+-Wl,--as-needed \
+-Wl,--no-copy-dt-needed-entries
 
 # make CC=/usr/bin/gcc-16 CXX=/usr/bin/g++-16
 CC_BASENAME  := $(notdir $(firstword $(CC)))
@@ -110,94 +124,88 @@ CXX_BASENAME := $(notdir $(firstword $(CXX)))
 IS_GCC_CC    := $(findstring gcc,$(CC_BASENAME))
 IS_GCC_CXX   := $(findstring g++,$(CXX_BASENAME))
 
+OPENSSF_PRODUCTION_FLAGS = \
+-fno-delete-null-pointer-checks \
+-fno-strict-overflow \
+-fno-strict-aliasing \
+-ftrivial-auto-var-init=zero
+
 ifneq ($(IS_GCC_CC)$(IS_GCC_CXX),)
-OPENSSF_BASE_FLAGS += \
-    -Wtrampolines \
-    -fzero-init-padding-bits=all
+OPENSSF_BASE_FLAGS       += -Wtrampolines
+OPENSSF_PRODUCTION_FLAGS += -fzero-init-padding-bits=all
 endif
 
 # make ARCH=x86_64
 ifeq ($(ARCH),x86_64)
-OPENSSF_BASE_FLAGS += \
-    -fcf-protection=full \
-    -fzero-call-used-regs=used-gpr
+OPENSSF_PRODUCTION_FLAGS += \
+-fcf-protection=full \
+-fzero-call-used-regs=used-gpr
 else ifeq ($(ARCH),aarch64)
-OPENSSF_BASE_FLAGS += \
-    -mbranch-protection=standard \
-    -fzero-call-used-regs=used-gpr
+OPENSSF_PRODUCTION_FLAGS += \
+-mbranch-protection=standard \
+-fzero-call-used-regs=used-gpr
 endif
 
 # for executables -fPIE -pie
 # for shared libraries -fPIC -shared
 OPENSSF_BASE_FLAGS += -fPIE
-OPENSSF_LDFLAGS += -pie
-
-OPENSSF_PRODUCTION_FLAGS = \
-    -fno-delete-null-pointer-checks \
-    -fno-strict-overflow \
-    -fno-strict-aliasing \
-    -ftrivial-auto-var-init=zero
+OPENSSF_LDFLAGS    += -pie
 
 OPENSSF_C_STRICT_FLAGS = \
-    -Werror=implicit \
-    -Werror=incompatible-pointer-types \
-    -Werror=int-conversion
+-Werror=implicit \
+-Werror=incompatible-pointer-types \
+-Werror=int-conversion
 $
 
-$ touch main.c && make CC=gcc-16 CXX=g++-16 ARCH=x86_64 && ./main
-gcc-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -Wtrampolines -fzero-init-padding-bits=all -fcf-protection=full -fzero-call-used-regs=used-gpr -fPIE -Werror=implicit -Werror=incompatible-pointer-types -Werror=int-conversion -MMD -MP   -c -o main.o main.c
-main.c: In function ‘f’:
-main.c:7:12: warning: function returns address of local variable [-Wreturn-local-addr]
-    7 |     return &x;
-      |            ^~
+$ make clean && make CC=gcc-16 CXX=g++-16 ARCH=x86_64 && ./main
+rm -fr *.o *.d main
+g++-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -Wtrampolines -fPIE -MMD -MP   -c -o main.o main.cpp
+main.cpp: In function ‘int main()’:
+main.cpp:18:9: warning: ‘p2’ is used uninitialized [-Wuninitialized]
+   18 |     *p2 = 123;
+      |     ~~~~^~~~~
+main.cpp:17:10: note: ‘p2’ was declared here
+   17 |     int *p2;
+      |          ^~
 gcc-16 -Wl,-z,nodlopen -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now -Wl,--as-needed -Wl,--no-copy-dt-needed-entries -pie  main.o   -o main
 Segmentation fault         (core dumped) ./main
 $
-
-$ touch main.c && make CC=gcc-16 CXX=g++-16 ARCH=x86_64 BUILD_TYPE=DEBUG && ./main
-gcc-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -Wtrampolines -fzero-init-padding-bits=all -fcf-protection=full -fzero-call-used-regs=used-gpr -fPIE -Werror=implicit -Werror=incompatible-pointer-types -Werror=int-conversion -g -Werror -MMD -MP   -c -o main.o main.c
-main.c: In function ‘f’:
-main.c:7:12: error: function returns address of local variable [-Werror=return-local-addr]
-    7 |     return &x;
-      |            ^~
-cc1: all warnings being treated as errors
+$ make clean && make CC=gcc-16 CXX=g++-16 ARCH=x86_64 BUILD_TYPE=DEBUG && ./main
+rm -fr *.o *.d main
+g++-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -Wtrampolines -fPIE -g -Werror -MMD -MP   -c -o main.o main.cpp
+main.cpp: In function ‘int main()’:
+main.cpp:18:9: error: ‘p2’ is used uninitialized [-Werror=uninitialized]
+   18 |     *p2 = 123;
+      |     ~~~~^~~~~
+main.cpp:17:10: note: ‘p2’ was declared here
+   17 |     int *p2;
+      |          ^~
+cc1plus: all warnings being treated as errors
 make: *** [<builtin>: main.o] Error 1
 $
-
-$ touch main.c && make CC=gcc-16 CXX=g++-16 ARCH=x86_64 BUILD_TYPE=SANITIZE && ./main
-gcc-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -Wtrampolines -fzero-init-padding-bits=all -fcf-protection=full -fzero-call-used-regs=used-gpr -fPIE -Werror=implicit -Werror=incompatible-pointer-types -Werror=int-conversion -fsanitize=address,undefined -g -MMD -MP   -c -o main.o main.c
-main.c: In function ‘f’:
-main.c:7:12: warning: function returns address of local variable [-Wreturn-local-addr]
-    7 |     return &x;
-      |            ^~
+$ make clean && make CC=gcc-16 CXX=g++-16 ARCH=x86_64 BUILD_TYPE=SANITIZE && ./main
+rm -fr *.o *.d main
+g++-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -Wtrampolines -fPIE -fsanitize=address,undefined -g -MMD -MP   -c -o main.o main.cpp
+main.cpp: In function ‘int main()’:
+main.cpp:18:9: warning: ‘p2’ is used uninitialized [-Wuninitialized]
+   18 |     *p2 = 123;
+      |     ~~~~^~~~~
+main.cpp:17:10: note: ‘p2’ was declared here
+   17 |     int *p2;
+      |          ^~
 gcc-16 -Wl,-z,nodlopen -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now -Wl,--as-needed -Wl,--no-copy-dt-needed-entries -pie -fsanitize=address,undefined  main.o   -o main
-main.c:14:5: runtime error: load of null pointer of type 'int'
-AddressSanitizer:DEADLYSIGNAL
-=================================================================
-==11992==ERROR: AddressSanitizer: SEGV on unknown address 0x000000000000 (pc 0x65331549e395 bp 0x7fff7abed040 sp 0x7fff7abed030 T0)
-==11992==The signal is caused by a READ memory access.
-==11992==Hint: address points to the zero page.
-    #0 0x65331549e395 in main /home/ljh/doc/hello_cpp/src/main/main.c:14
-    #1 0x71e36322a600 in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:59
-    #2 0x71e36322a717 in __libc_start_main_impl ../csu/libc-start.c:360
-    #3 0x65331549e184 in _start (/home/ljh/doc/hello_cpp/src/main/main+0x1184) (BuildId: 43c1bf775d90af318cb807dd3038e321c02a1363)
-
-==11992==Register values:
-rax = 0x0000000000000000  rbx = 0x0000000000000000  rcx = 0x0000000000000003  rdx = 0x0000000000000000
-rdi = 0x000065331549e35a  rsi = 0x00007fff7abed000  rbp = 0x00007fff7abed040  rsp = 0x00007fff7abed030
- r8 = 0x00007fff7abeca1f   r9 = 0x0000000000000060  r10 = 0x0000000000000000  r11 = 0x0000000000000206
-r12 = 0x00007fff7abed178  r13 = 0x0000000000000001  r14 = 0x000071e3645b0000  r15 = 0x00006533154a0d38
-AddressSanitizer can not provide additional info.
-SUMMARY: AddressSanitizer: SEGV /home/ljh/doc/hello_cpp/src/main/main.c:14 in main
-==11992==ABORTING
+123
 $
-
-$ touch main.c && make CC=gcc-16 CXX=g++-16 ARCH=x86_64 BUILD_TYPE=RELEASE && ./main
-gcc-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -Wtrampolines -fzero-init-padding-bits=all -fcf-protection=full -fzero-call-used-regs=used-gpr -fPIE -Werror=implicit -Werror=incompatible-pointer-types -Werror=int-conversion -fstack-clash-protection -fstack-protector-strong -fno-delete-null-pointer-checks -fno-strict-overflow -fno-strict-aliasing -ftrivial-auto-var-init=zero -O2 -MMD -MP  -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3 -D_GLIBCXX_ASSERTIONS -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST -DNDEBUG  -c -o main.o main.c
-main.c: In function ‘f’:
-main.c:7:12: warning: function returns address of local variable [-Wreturn-local-addr]
-    7 |     return &x;
-      |            ^~
+$ make clean && make CC=gcc-16 CXX=g++-16 ARCH=x86_64 BUILD_TYPE=RELEASE && ./main
+rm -fr *.o *.d main
+g++-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -Wtrampolines -fPIE -fstack-clash-protection -fstack-protector-strong -fno-delete-null-pointer-checks -fno-strict-overflow -fno-strict-aliasing -ftrivial-auto-var-init=zero -fzero-init-padding-bits=all -fcf-protection=full -fzero-call-used-regs=used-gpr -O2 -MMD -MP  -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3 -D_GLIBCXX_ASSERTIONS -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST -DNDEBUG  -c -o main.o main.cpp
+main.cpp: In function ‘int main()’:
+main.cpp:18:9: warning: ‘p2’ is used uninitialized [-Wuninitialized]
+   18 |     *p2 = 123;
+      |     ~~~~^~~~~
+main.cpp:17:10: note: ‘p2’ was declared here
+   17 |     int *p2;
+      |          ^~
 gcc-16 -Wl,-z,nodlopen -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now -Wl,--as-needed -Wl,--no-copy-dt-needed-entries -pie  main.o   -o main
-Segmentation fault         (core dumped) ./main
+123
 $
