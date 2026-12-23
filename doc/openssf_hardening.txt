@@ -63,9 +63,9 @@ else ifeq ($(BUILD_TYPE),RELEASE)
 # CFLAGS   += -fhardened -O2
 # CXXFLAGS += -fhardened -O2
 # LDFLAGS  += -fhardened
-CPPFLAGS += $(OPENSSF_HARDENING_FLAGS) -DNDEBUG
-CFLAGS   += $(OPENSSF_PROTECT_FLAGS) $(OPENSSF_PRODUCTION_FLAGS) -O2
-CXXFLAGS += $(OPENSSF_PROTECT_FLAGS) $(OPENSSF_PRODUCTION_FLAGS) -O2
+CPPFLAGS += $(OPENSSF_HARDENING_MACROS) -DNDEBUG
+CFLAGS   += $(OPENSSF_PRODUCTION_FLAGS) -O2
+CXXFLAGS += $(OPENSSF_PRODUCTION_FLAGS) -O2
 else ifeq ($(BUILD_TYPE),SANITIZE)
 SANITIZE = -fsanitize=address,undefined
 CFLAGS   += $(SANITIZE) -g
@@ -100,15 +100,21 @@ OPENSSF_BASE_FLAGS = \
 -Werror=format-security \
 -fstrict-flex-arrays=3
 
-OPENSSF_PROTECT_FLAGS = \
--fstack-clash-protection \
--fstack-protector-strong
-
-OPENSSF_HARDENING_FLAGS = \
+OPENSSF_HARDENING_MACROS = \
 -U_FORTIFY_SOURCE \
 -D_FORTIFY_SOURCE=3 \
 -D_GLIBCXX_ASSERTIONS \
 -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST
+
+OPENSSF_PRODUCTION_FLAGS = \
+-fno-delete-null-pointer-checks \
+-fno-strict-overflow \
+-fno-strict-aliasing \
+-ftrivial-auto-var-init=zero
+
+OPENSSF_PRODUCTION_FLAGS += \
+-fstack-clash-protection \
+-fstack-protector-strong
 
 OPENSSF_LDFLAGS = \
 -Wl,-z,nodlopen \
@@ -125,15 +131,10 @@ CXX_BASENAME := $(notdir $(firstword $(CXX)))
 IS_GCC_CC    := $(findstring gcc,$(CC_BASENAME))
 IS_GCC_CXX   := $(findstring g++,$(CXX_BASENAME))
 
-OPENSSF_PRODUCTION_FLAGS = \
--fno-delete-null-pointer-checks \
--fno-strict-overflow \
--fno-strict-aliasing \
--ftrivial-auto-var-init=zero
-
 ifneq ($(IS_GCC_CC)$(IS_GCC_CXX),)
-OPENSSF_BASE_FLAGS       += -Wtrampolines
-OPENSSF_PRODUCTION_FLAGS += -fzero-init-padding-bits=all
+OPENSSF_PRODUCTION_FLAGS += \
+-Wtrampolines \
+-fzero-init-padding-bits=all
 endif
 
 # make ARCH=x86_64
@@ -160,7 +161,7 @@ $
 
 $ make clean && make CXX=g++-16 ARCH=x86_64 && ./main
 rm -fr *.o *.d main
-g++-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -Wtrampolines -fPIE -MMD -MP   -c -o main.o main.cpp
+g++-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -fPIE -MMD -MP   -c -o main.o main.cpp
 main.cpp: In function ‘int main()’:
 main.cpp:18:9: warning: ‘p2’ is used uninitialized [-Wuninitialized]
    18 |     *p2 = 123;
@@ -168,12 +169,13 @@ main.cpp:18:9: warning: ‘p2’ is used uninitialized [-Wuninitialized]
 main.cpp:17:10: note: ‘p2’ was declared here
    17 |     int *p2;
       |          ^~
-g++-16 -Wl,-z,nodlopen -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now -Wl,--as-needed -Wl,--no-copy-dt-needed-entries -pie  main.o   -o main
+g++-16  -Wl,-z,nodlopen -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now -Wl,--as-needed -Wl,--no-copy-dt-needed-entries -pie  main.o   -o main
 Segmentation fault         (core dumped) ./main
 $
+
 $ make clean && make CXX=g++-16 ARCH=x86_64 BUILD_TYPE=DEBUG && ./main
 rm -fr *.o *.d main
-g++-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -Wtrampolines -fPIE -g -Werror -MMD -MP   -c -o main.o main.cpp
+g++-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -fPIE -g -Werror -MMD -MP   -c -o main.o main.cpp
 main.cpp: In function ‘int main()’:
 main.cpp:18:9: error: ‘p2’ is used uninitialized [-Werror=uninitialized]
    18 |     *p2 = 123;
@@ -184,9 +186,10 @@ main.cpp:17:10: note: ‘p2’ was declared here
 cc1plus: all warnings being treated as errors
 make: *** [<builtin>: main.o] Error 1
 $
+
 $ make clean && make CXX=g++-16 ARCH=x86_64 BUILD_TYPE=SANITIZE && ./main
 rm -fr *.o *.d main
-g++-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -Wtrampolines -fPIE -fsanitize=address,undefined -g -MMD -MP   -c -o main.o main.cpp
+g++-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -fPIE -fsanitize=address,undefined -g -MMD -MP   -c -o main.o main.cpp
 main.cpp: In function ‘int main()’:
 main.cpp:18:9: warning: ‘p2’ is used uninitialized [-Wuninitialized]
    18 |     *p2 = 123;
@@ -194,12 +197,13 @@ main.cpp:18:9: warning: ‘p2’ is used uninitialized [-Wuninitialized]
 main.cpp:17:10: note: ‘p2’ was declared here
    17 |     int *p2;
       |          ^~
-g++-16 -Wl,-z,nodlopen -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now -Wl,--as-needed -Wl,--no-copy-dt-needed-entries -pie -fsanitize=address,undefined  main.o   -o main
+g++-16  -Wl,-z,nodlopen -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now -Wl,--as-needed -Wl,--no-copy-dt-needed-entries -pie -fsanitize=address,undefined  main.o   -o main
 123
 $
+
 $ make clean && make CXX=g++-16 ARCH=x86_64 BUILD_TYPE=RELEASE && ./main
 rm -fr *.o *.d main
-g++-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -Wtrampolines -fPIE -fstack-clash-protection -fstack-protector-strong -fno-delete-null-pointer-checks -fno-strict-overflow -fno-strict-aliasing -ftrivial-auto-var-init=zero -fzero-init-padding-bits=all -fcf-protection=full -fzero-call-used-regs=used-gpr -O2 -MMD -MP  -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3 -D_GLIBCXX_ASSERTIONS -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST -DNDEBUG  -c -o main.o main.cpp
+g++-16 -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wimplicit-fallthrough -Werror=format-security -fstrict-flex-arrays=3 -fPIE -fno-delete-null-pointer-checks -fno-strict-overflow -fno-strict-aliasing -ftrivial-auto-var-init=zero -fstack-clash-protection -fstack-protector-strong -Wtrampolines -fzero-init-padding-bits=all -fcf-protection=full -fzero-call-used-regs=used-gpr -O2 -MMD -MP  -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3 -D_GLIBCXX_ASSERTIONS -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST -DNDEBUG  -c -o main.o main.cpp
 main.cpp: In function ‘int main()’:
 main.cpp:18:9: warning: ‘p2’ is used uninitialized [-Wuninitialized]
    18 |     *p2 = 123;
@@ -207,6 +211,6 @@ main.cpp:18:9: warning: ‘p2’ is used uninitialized [-Wuninitialized]
 main.cpp:17:10: note: ‘p2’ was declared here
    17 |     int *p2;
       |          ^~
-g++-16 -Wl,-z,nodlopen -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now -Wl,--as-needed -Wl,--no-copy-dt-needed-entries -pie  main.o   -o main
+g++-16  -Wl,-z,nodlopen -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now -Wl,--as-needed -Wl,--no-copy-dt-needed-entries -pie  main.o   -o main
 123
 $
