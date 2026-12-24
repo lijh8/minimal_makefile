@@ -132,7 +132,7 @@ OPENSSF_BASE_LDFLAGS = \
 IS_GCC := $(findstring gcc,$(notdir $(firstword $(CC))))$(findstring g++,$(notdir $(firstword $(CXX))))
 
 ifneq ($(IS_GCC),)
-OPENSSF_BASE_FLAGS       += -Wtrampolines
+OPENSSF_BASE_FLAGS += -Wtrampolines
 OPENSSF_PRODUCTION_FLAGS += -fzero-init-padding-bits=all
 endif
 
