@@ -123,13 +123,15 @@ OPENSSF_BASE_LDFLAGS = \
 -Wl,--as-needed \
 -Wl,--no-copy-dt-needed-entries
 
-# Typically a project is either C or C++,
-# so overriding and checking just one of CC or CXX is sufficient.
+# Override one of CC or CXX if necessary.
 # make CC=/usr/bin/gcc-16
 # make CXX=/usr/bin/g++-16
-
-IS_GCC := $(findstring gcc,$(notdir $(firstword $(CC))))$(findstring g++,$(notdir $(firstword $(CXX))))
-
+COMPILER := $(firstword $(CC))
+ifneq ($(wildcard *.cpp),)
+COMPILER := $(firstword $(CXX))
+endif
+GCC_RE := ^(cc|gcc|g\+\+) [(]
+IS_GCC := $(shell $(COMPILER) --version 2>/dev/null | head -n1 | grep -E '$(GCC_RE)')
 ifneq ($(IS_GCC),)
 OPENSSF_BASE_FLAGS += -Wtrampolines
 OPENSSF_PRODUCTION_FLAGS += -fzero-init-padding-bits=all
