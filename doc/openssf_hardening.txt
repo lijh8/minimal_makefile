@@ -78,7 +78,6 @@ else
 $(error Unknown BUILD_TYPE: '$(BUILD_TYPE)'. Use SANITIZE, DEBUG, or RELEASE)
 endif
 
-# CC and CXX are defined in openssf_hardening_options.mk
 ifneq ($(wildcard *.cpp),)
 CC       = $(CXX) # link with CXX for .cpp
 endif
@@ -93,11 +92,6 @@ $
 $ cat openssf_hardening_options.mk
 # openssf_hardening_options.mk
 # https://best.openssf.org/Compiler-Hardening-Guides/Compiler-Options-Hardening-Guide-for-C-and-C++.html
-
-# Define both CC and CXX here. Do not override only one of them via command line.
-# Both are required to correctly enable GCC-specific options.
-CC  = /usr/bin/gcc-16
-CXX = /usr/bin/g++-16
 
 OPENSSF_BASE_FLAGS = \
 -Wall \
@@ -128,6 +122,11 @@ OPENSSF_PRODUCTION_LDFLAGS = \
 OPENSSF_BASE_LDFLAGS = \
 -Wl,--as-needed \
 -Wl,--no-copy-dt-needed-entries
+
+# Typically a project is either C or C++,
+# so overriding and checking just one of CC or CXX is sufficient.
+# make CC=/usr/bin/gcc-16
+# make CXX=/usr/bin/g++-16
 
 IS_GCC := $(findstring gcc,$(notdir $(firstword $(CC))))$(findstring g++,$(notdir $(firstword $(CXX))))
 
