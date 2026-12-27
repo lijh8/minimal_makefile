@@ -126,11 +126,13 @@ OPENSSF_BASE_LDFLAGS = \
 # Override one of CC or CXX if necessary.
 # make CC=/usr/bin/gcc-16
 # make CXX=/usr/bin/g++-16
+CC = /usr/bin/gcc-16
+CXX = /usr/bin/g++-16
 COMPILER := $(firstword $(CC))
 ifneq ($(wildcard *.cpp),)
 COMPILER := $(firstword $(CXX))
 endif
-GCC_RE := ^(cc|gcc|g\+\+) [(]
+GCC_RE := (^|[^a-zA-Z])(cc|gcc|g\+\+)(-[0-9]+)? [(]
 IS_GCC := $(shell $(COMPILER) --version 2>/dev/null | head -n1 | grep -E '$(GCC_RE)')
 ifneq ($(IS_GCC),)
 OPENSSF_BASE_FLAGS += -Wtrampolines
