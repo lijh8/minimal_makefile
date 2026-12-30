@@ -53,7 +53,7 @@ LDLIBS   = # -lfoo
 # for shared libraries -fPIC -shared
 CFLAGS   += -fPIE $(OPENSSF_BASE_FLAGS) $(OPENSSF_C_OBSOLETE_FLAGS)
 CXXFLAGS += -fPIE $(OPENSSF_BASE_FLAGS)
-LDFLAGS  += -pie $(OPENSSF_BASE_LDFLAGS)
+LDFLAGS  += -pie
 
 # make BUILD_TYPE=SANITIZE
 ifeq ($(BUILD_TYPE),)
@@ -99,6 +99,7 @@ OPENSSF_BASE_FLAGS = \
 -Wformat \
 -Wformat=2 \
 -Wconversion \
+-Wsign-conversion \
 -Wimplicit-fallthrough \
 -Werror=format-security
 
@@ -117,9 +118,7 @@ OPENSSF_PRODUCTION_LDFLAGS = \
 -Wl,-z,nodlopen \
 -Wl,-z,noexecstack \
 -Wl,-z,relro \
--Wl,-z,now
-
-OPENSSF_BASE_LDFLAGS = \
+-Wl,-z,now \
 -Wl,--as-needed \
 -Wl,--no-copy-dt-needed-entries
 
