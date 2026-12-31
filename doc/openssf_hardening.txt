@@ -6,6 +6,7 @@ $
 $ cat main.cpp
 #include <stdio.h>
 #include <string.h>
+#include <vector>
 
 // int *f()
 // {
@@ -24,6 +25,9 @@ int main()
     *p2 = 123;
     printf("%d\n", *p2);
 
+    int x;
+    printf("%d\n", x);
+
     // bug 3
     // int a[10] = {0};
     // int i = 10240;
@@ -36,6 +40,12 @@ int main()
     // int n = 12;
     // memcpy(dest, src, n);
     // printf("%s\n", dest);
+
+    // bug 5
+    // std::vector v = {1, 2, 3};
+    // size_t i = 3;
+    // v[i] = 10;
+    // printf("%d\n", v[i]);
 }
 $
 
@@ -65,9 +75,9 @@ else ifeq ($(BUILD_TYPE),RELEASE)
 # CFLAGS   += -fhardened -O2
 # CXXFLAGS += -fhardened -O2
 # LDFLAGS  += -fhardened
-CPPFLAGS += $(OPENSSF_HARDENING_CPPFLAGS) -DNDEBUG
 CFLAGS   += $(OPENSSF_PRODUCTION_FLAGS) -O2
 CXXFLAGS += $(OPENSSF_PRODUCTION_FLAGS) -O2
+CPPFLAGS += $(OPENSSF_PRODUCTION_CPPFLAGS) -DNDEBUG
 LDFLAGS  += $(OPENSSF_PRODUCTION_LDFLAGS)
 else ifeq ($(BUILD_TYPE),SANITIZE)
 SANITIZE = -fsanitize=address,undefined
@@ -103,7 +113,7 @@ OPENSSF_BASE_FLAGS = \
 -Wimplicit-fallthrough \
 -Werror=format-security
 
-OPENSSF_HARDENING_CPPFLAGS = \
+OPENSSF_PRODUCTION_CPPFLAGS = \
 -U_FORTIFY_SOURCE \
 -D_FORTIFY_SOURCE=3
 
