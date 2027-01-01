@@ -144,12 +144,12 @@ COMPILER := $(firstword $(CC))
 ifneq ($(wildcard *.cpp),)
 COMPILER := $(firstword $(CXX))
 endif
-try-W-flag = $(shell echo 'int x;' | $(COMPILER) $(1) -Werror -c -x c - -o /dev/null 2>/dev/null && echo yes)
-try-f-flag = $(shell echo 'int x;' | $(COMPILER) $(1) -c -x c - -o /dev/null 2>/dev/null && echo yes)
-ifeq ($(call try-W-flag,-Wtrampolines),yes)
+try_W_flag = $(shell echo 'int x;' | $(COMPILER) $(1) -Werror -c -x c - -o /dev/null 2>/dev/null && echo yes)
+try_f_flag = $(shell echo 'int x;' | $(COMPILER) $(1) -c -x c - -o /dev/null 2>/dev/null && echo yes)
+ifeq ($(call try_W_flag,-Wtrampolines),yes)
 OPENSSF_BASE_FLAGS += -Wtrampolines
 endif
-ifeq ($(call try-f-flag,-fzero-init-padding-bits=all),yes)
+ifeq ($(call try_f_flag,-fzero-init-padding-bits=all),yes)
 OPENSSF_PRODUCTION_FLAGS += -fzero-init-padding-bits=all
 endif
 
