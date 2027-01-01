@@ -6,7 +6,7 @@ $
 $ cat main.cpp
 #include <stdio.h>
 #include <string.h>
-#include <vector>
+// #include <vector>
 
 // int *f()
 // {
@@ -50,7 +50,8 @@ int main()
 $
 
 $ cat Makefile
-include openssf_hardening_options.mk
+THIS_DIR := $(dir $(lastword $(MAKEFILE_LIST)))
+include $(THIS_DIR)openssf_hardening_options.mk
 
 # build dynamic library with -fPIC -shared
 CFLAGS   = # -Wall -Wextra -std=c23   # -g -O2 -fhardened -fPIC
@@ -143,10 +144,12 @@ COMPILER := $(firstword $(CC))
 ifneq ($(wildcard *.cpp),)
 COMPILER := $(firstword $(CXX))
 endif
-GCC_RE := (^|[^a-zA-Z])(cc|gcc|g\+\+)(-[0-9]+)? [(]
-IS_GCC := $(shell $(COMPILER) --version 2>/dev/null | head -n1 | grep -E '$(GCC_RE)')
-ifneq ($(IS_GCC),)
+try-W-flag = $(shell echo 'int x;' | $(COMPILER) $(1) -Werror -c -x c - -o /dev/null 2>/dev/null && echo yes)
+try-f-flag = $(shell echo 'int x;' | $(COMPILER) $(1) -c -x c - -o /dev/null 2>/dev/null && echo yes)
+ifeq ($(call try-W-flag,-Wtrampolines),yes)
 OPENSSF_BASE_FLAGS += -Wtrampolines
+endif
+ifeq ($(call try-f-flag,-fzero-init-padding-bits=all),yes)
 OPENSSF_PRODUCTION_FLAGS += -fzero-init-padding-bits=all
 endif
 
@@ -173,58 +176,82 @@ OPENSSF_C_OBSOLETE_FLAGS = \
 -Werror=int-conversion
 $
 
+
 $ make clean && make ARCH=x86_64 && ./main
 rm -fr *.o *.d main
 /usr/bin/g++-16 -fPIE -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wsign-conversion -Wimplicit-fallthrough -Werror=format-security -Wtrampolines -MMD -MP  -D_GLIBCXX_ASSERTIONS -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST  -c -o main.o main.cpp
 main.cpp: In function ‘int main()’:
-main.cpp:18:9: warning: ‘p2’ is used uninitialized [-Wuninitialized]
-   18 |     *p2 = 123;
+main.cpp:19:9: warning: ‘p2’ is used uninitialized [-Wuninitialized]
+   19 |     *p2 = 123;
       |     ~~~~^~~~~
-main.cpp:17:10: note: ‘p2’ was declared here
-   17 |     int *p2;
+main.cpp:18:10: note: ‘p2’ was declared here
+   18 |     int *p2;
       |          ^~
+main.cpp:23:11: warning: ‘x’ is used uninitialized [-Wuninitialized]
+   23 |     printf("%d\n", x);
+      |     ~~~~~~^~~~~~~~~~~
+main.cpp:22:9: note: ‘x’ was declared here
+   22 |     int x;
+      |         ^
 /usr/bin/g++-16  -pie  main.o   -o main
 Segmentation fault         (core dumped) ./main
 $
-
 $ make clean && make ARCH=x86_64 BUILD_TYPE=DEBUG && ./main
 rm -fr *.o *.d main
 /usr/bin/g++-16 -fPIE -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wsign-conversion -Wimplicit-fallthrough -Werror=format-security -Wtrampolines -g -Werror -MMD -MP  -D_GLIBCXX_ASSERTIONS -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST  -c -o main.o main.cpp
 main.cpp: In function ‘int main()’:
-main.cpp:18:9: error: ‘p2’ is used uninitialized [-Werror=uninitialized]
-   18 |     *p2 = 123;
+main.cpp:19:9: error: ‘p2’ is used uninitialized [-Werror=uninitialized]
+   19 |     *p2 = 123;
       |     ~~~~^~~~~
-main.cpp:17:10: note: ‘p2’ was declared here
-   17 |     int *p2;
+main.cpp:18:10: note: ‘p2’ was declared here
+   18 |     int *p2;
       |          ^~
+main.cpp:23:11: error: ‘x’ is used uninitialized [-Werror=uninitialized]
+   23 |     printf("%d\n", x);
+      |     ~~~~~~^~~~~~~~~~~
+main.cpp:22:9: note: ‘x’ was declared here
+   22 |     int x;
+      |         ^
 cc1plus: all warnings being treated as errors
 make: *** [<builtin>: main.o] Error 1
 $
-
 $ make clean && make ARCH=x86_64 BUILD_TYPE=SANITIZE && ./main
 rm -fr *.o *.d main
 /usr/bin/g++-16 -fPIE -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wsign-conversion -Wimplicit-fallthrough -Werror=format-security -Wtrampolines -fsanitize=address,undefined -g -MMD -MP  -D_GLIBCXX_ASSERTIONS -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST  -c -o main.o main.cpp
 main.cpp: In function ‘int main()’:
-main.cpp:18:9: warning: ‘p2’ is used uninitialized [-Wuninitialized]
-   18 |     *p2 = 123;
+main.cpp:19:9: warning: ‘p2’ is used uninitialized [-Wuninitialized]
+   19 |     *p2 = 123;
       |     ~~~~^~~~~
-main.cpp:17:10: note: ‘p2’ was declared here
-   17 |     int *p2;
+main.cpp:18:10: note: ‘p2’ was declared here
+   18 |     int *p2;
       |          ^~
+main.cpp:23:11: warning: ‘x’ is used uninitialized [-Wuninitialized]
+   23 |     printf("%d\n", x);
+      |     ~~~~~~^~~~~~~~~~~
+main.cpp:22:9: note: ‘x’ was declared here
+   22 |     int x;
+      |         ^
 /usr/bin/g++-16  -pie -fsanitize=address,undefined  main.o   -o main
 123
+0
 $
-
 $ make clean && make ARCH=x86_64 BUILD_TYPE=RELEASE && ./main
 rm -fr *.o *.d main
 /usr/bin/g++-16 -fPIE -Wall -Wextra -Wformat -Wformat=2 -Wconversion -Wsign-conversion -Wimplicit-fallthrough -Werror=format-security -Wtrampolines -fstrict-flex-arrays=3 -fstack-clash-protection -fstack-protector-strong -fzero-init-padding-bits=all -fcf-protection=full -fzero-call-used-regs=used-gpr -fno-delete-null-pointer-checks -fno-strict-overflow -fno-strict-aliasing -ftrivial-auto-var-init=zero -O2 -MMD -MP  -D_GLIBCXX_ASSERTIONS -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3 -DNDEBUG  -c -o main.o main.cpp
 main.cpp: In function ‘int main()’:
-main.cpp:18:9: warning: ‘p2’ is used uninitialized [-Wuninitialized]
-   18 |     *p2 = 123;
+main.cpp:19:9: warning: ‘p2’ is used uninitialized [-Wuninitialized]
+   19 |     *p2 = 123;
       |     ~~~~^~~~~
-main.cpp:17:10: note: ‘p2’ was declared here
-   17 |     int *p2;
+main.cpp:18:10: note: ‘p2’ was declared here
+   18 |     int *p2;
       |          ^~
+main.cpp:23:11: warning: ‘x’ is used uninitialized [-Wuninitialized]
+   23 |     printf("%d\n", x);
+      |     ~~~~~~^~~~~~~~~~~
+main.cpp:22:9: note: ‘x’ was declared here
+   22 |     int x;
+      |         ^
 /usr/bin/g++-16  -pie -Wl,-z,nodlopen -Wl,-z,noexecstack -Wl,-z,relro -Wl,-z,now -Wl,--as-needed -Wl,--no-copy-dt-needed-entries  main.o   -o main
 123
+0
 $
